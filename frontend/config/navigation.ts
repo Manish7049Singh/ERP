@@ -61,6 +61,7 @@ export const adminNavigation: NavigationConfig = {
       href: "/admin/courses",
       icon: BookOpen,
     },
+    { title: "Enrollments", href: "/admin/enrollments", icon: ClipboardList },
     {
       title: "Subjects",
       href: "/admin/subjects",
@@ -99,15 +100,16 @@ export const adminNavigation: NavigationConfig = {
   ],
   secondary: [
     {
-      title: "Notifications",
+      title: "Announcements",
       href: "/admin/notifications",
       icon: Bell,
     },
     {
-      title: "Settings",
+      title: "User accounts",
       href: "/admin/settings",
       icon: Settings,
     },
+    { title: "My account", href: "/admin/profile", icon: User },
   ],
 };
 
@@ -149,12 +151,12 @@ export const facultyNavigation: NavigationConfig = {
   ],
   secondary: [
     {
-      title: "Notifications",
+      title: "Announcements",
       href: "/faculty/notifications",
       icon: Bell,
     },
     {
-      title: "Profile",
+      title: "My account",
       href: "/faculty/profile",
       icon: User,
     },
@@ -199,12 +201,12 @@ export const studentNavigation: NavigationConfig = {
   ],
   secondary: [
     {
-      title: "Notifications",
+      title: "Announcements",
       href: "/student/notifications",
       icon: Bell,
     },
     {
-      title: "Profile",
+      title: "My account",
       href: "/student/profile",
       icon: User,
     },
@@ -244,12 +246,12 @@ export const accountantNavigation: NavigationConfig = {
   ],
   secondary: [
     {
-      title: "Notifications",
+      title: "Announcements",
       href: "/accountant/notifications",
       icon: Bell,
     },
     {
-      title: "Profile",
+      title: "My account",
       href: "/accountant/profile",
       icon: User,
     },

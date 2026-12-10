@@ -31,9 +31,6 @@ build/
 *.sqlite
 *.sqlite3
 
-# Docker
-.dockerignore
-
 # IDE
 .vscode/
 .idea/
@@ -44,8 +41,6 @@ build/
 .scannerwork/
 .sonar/
 
-# Markdown files (except README.md)
-*.md
-!README.md
-!AWS_DEPLOYMENT_GUIDE.md
-!SONARQUBE_GUIDE.md
+# Test and type-check caches
+.pytest_cache/
+*.tsbuildinfo

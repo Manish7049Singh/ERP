@@ -54,7 +54,7 @@ export const studentsApi = {
         year?: number;
       }>(response)
       ? response.data
-      : response;
+      : Array.isArray(response) ? response : [];
 
     const normalized: Student[] = rows.map((item) => ({
       id: item.student_id || String(item.id),

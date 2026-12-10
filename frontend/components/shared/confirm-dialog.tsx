@@ -2,7 +2,6 @@
 
 import {
   AlertDialog,
-  AlertDialogAction,
   AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
@@ -10,6 +9,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { Button } from "@/components/ui/button";
 
 // ============================================
 // CONFIRM DIALOG COMPONENT
@@ -44,13 +44,6 @@ export function ConfirmDialog({
     onOpenChange(false);
   };
 
-  const handleConfirm = () => {
-    onConfirm();
-    if (!isLoading) {
-      onOpenChange(false);
-    }
-  };
-
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent>
@@ -62,17 +55,9 @@ export function ConfirmDialog({
           <AlertDialogCancel onClick={handleCancel} disabled={isLoading}>
             {cancelText}
           </AlertDialogCancel>
-          <AlertDialogAction
-            onClick={handleConfirm}
-            disabled={isLoading}
-            className={
-              variant === "destructive"
-                ? "bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                : ""
-            }
-          >
-            {isLoading ? "Loading..." : confirmText}
-          </AlertDialogAction>
+          <Button type="button" variant={variant} onClick={onConfirm} disabled={isLoading}>
+            {isLoading ? "Loading?" : confirmText}
+          </Button>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

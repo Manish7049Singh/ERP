@@ -1,44 +1,22 @@
 "use client";
 
-import { type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { useSidebar } from "@/contexts/sidebar-context";
 import { AppSidebar } from "./app-sidebar";
 import { AppHeader } from "./app-header";
 
-interface DashboardLayoutProps {
-  children: ReactNode;
-}
-
-export function DashboardLayout({ children }: DashboardLayoutProps) {
+export function DashboardLayout({ children }: { children: ReactNode }) {
   const { isCollapsed } = useSidebar();
-
   return (
     <div className="min-h-screen bg-background">
-      {/* Sidebar */}
+      <a href="#workspace-content" className="sr-only z-[60] rounded bg-card p-3 focus:not-sr-only focus:absolute">Skip to content</a>
       <AppSidebar />
-
-      {/* Main Content */}
-      <div
-        className={cn(
-          "flex min-h-screen flex-col transition-all duration-300 ease-in-out",
-          isCollapsed ? "lg:pl-[68px]" : "lg:pl-64"
-        )}
-      >
-        {/* Header */}
+      <div className={cn("flex min-h-screen min-w-0 flex-col transition-[padding] print:pl-0", isCollapsed ? "lg:pl-[72px]" : "lg:pl-64")}>
         <AppHeader />
-
-        {/* Page Content */}
-        <main className="flex-1 overflow-auto p-4 lg:p-6">
-          <div className="mx-auto max-w-7xl">
-            {children}
-          </div>
+        <main id="workspace-content" className="min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+          <div className="mx-auto w-full max-w-[1440px]">{children}</div>
         </main>
-
-        {/* Footer */}
-        <footer className="border-t border-border px-4 py-3 text-center text-xs text-muted-foreground lg:px-6">
-          <p>College ERP Management System v1.0.0</p>
-        </footer>
       </div>
     </div>
   );

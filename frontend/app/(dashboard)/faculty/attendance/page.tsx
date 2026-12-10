@@ -1,372 +1,111 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { PageHeader } from "@/components/layout";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { Label } from "@/components/ui/label";
-import { Input } from "@/components/ui/input";
-import { 
-  Calendar, 
-  Save, 
-  CheckCircle2, 
-  XCircle, 
-  Users,
-  Clock,
-  Search,
-  RotateCcw,
-} from "lucide-react";
+import { useEffect, useState, type FormEvent } from "react";
+import { CalendarCheck, Search } from "lucide-react";
 import { toast } from "sonner";
-import { apiClient, studentsApi } from "@/lib/api";
+import { PageHeader } from "@/components/layout";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { apiClient } from "@/lib/api";
+import { getCurrentFacultyRecord } from "@/lib/api/current-faculty";
 import { unwrapBackendList } from "@/lib/api/pagination";
+import { apiErrorMessage } from "@/lib/api/services/api";
 
-interface CourseLite {
-  id: number;
-  name: string;
-  course_code?: string;
+const statuses = ["Present", "Absent", "Late", "Excused"] as const;
+type Status = typeof statuses[number];
+type Student = { id: number; name: string; roll_number: string; status: Status | null };
+type Course = { id: number; name: string; course_code: string };
+
+function dateInputValue() {
+  const date = new Date();
+  return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, "0"), String(date.getDate()).padStart(2, "0")].join("-");
 }
 
 export default function FacultyAttendancePage() {
-  const [selectedCourse, setSelectedCourse] = useState("");
-  const [date, setDate] = useState(new Date().toISOString().split("T")[0]);
-  const [attendance, setAttendance] = useState<Record<string, boolean>>({});
-  const [searchQuery, setSearchQuery] = useState("");
-  const [isSaving, setIsSaving] = useState(false);
-  const [isLoading, setIsLoading] = useState(true);
-  const [students, setStudents] = useState<
-    Array<{ id: string; name: string; rollNumber: string; email: string; overallAttendance: number }>
-  >([]);
-  const [courses, setCourses] = useState<CourseLite[]>([]);
+  const [courses, setCourses] = useState<Course[]>([]);
+  const [courseId, setCourseId] = useState("");
+  const [day, setDay] = useState(dateInputValue);
+  const [roster, setRoster] = useState<Student[]>([]);
+  const [sheet, setSheet] = useState<{ course: number; day: string } | null>(null);
+  const [changes, setChanges] = useState<Record<number, Status>>({});
+  const [search, setSearch] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    void (async () => {
-      setIsLoading(true);
-      try {
-        const [studentsRes, coursesRes] = await Promise.all([
-          studentsApi.getAll({ page: 1, limit: 200 }),
-          apiClient.get<unknown>("/courses", { skip: 0, limit: 200 }),
-        ]);
-        setStudents(studentsRes.data.map((s) => ({
-          id: s.id,
-          name: s.name,
-          rollNumber: s.rollNumber,
-          email: s.email,
-          overallAttendance: 0,
-        })));
-        setCourses(unwrapBackendList<CourseLite>(coursesRes));
-      } catch (error) {
-        toast.error(error instanceof Error ? error.message : "Failed to load students/courses");
-      } finally {
-        setIsLoading(false);
-      }
-    })();
+    let active = true;
+    void getCurrentFacultyRecord()
+      .then((faculty) => apiClient.get("/courses/", { department: faculty.department, limit: 500 }))
+      .then((data) => { if (active) setCourses(unwrapBackendList<Course>(data)); })
+      .catch((error) => { if (active) setError(apiErrorMessage(error)); });
+    return () => { active = false; };
   }, []);
 
-  const filteredStudents = useMemo(() => students.filter(
-    (s) =>
-      s.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      s.rollNumber.toLowerCase().includes(searchQuery.toLowerCase())
-  ), [students, searchQuery]);
+  const visible = roster.filter((student) => `${student.name} ${student.roll_number}`.toLowerCase().includes(search.trim().toLowerCase()));
+  const dirty = Object.keys(changes).length;
 
-  const handleAttendanceChange = (studentId: string, checked: boolean) => {
-    setAttendance((prev) => ({ ...prev, [studentId]: checked }));
-  };
-
-  const handleMarkAll = (present: boolean) => {
-    const newAttendance: Record<string, boolean> = {};
-    filteredStudents.forEach((s) => {
-      newAttendance[s.id] = present;
-    });
-    setAttendance(newAttendance);
-  };
-
-  const handleSubmit = async () => {
-    if (!selectedCourse) {
-      toast.error("Please select a course before saving attendance.");
-      return;
-    }
-    setIsSaving(true);
+  async function load(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setBusy(true);
+    setError("");
     try {
-      const markedStudents = filteredStudents.filter((student) =>
-        attendance[student.id] !== undefined
-      );
+      const studentRows = await apiClient.get<Student[]>(`/attendance/roster/${courseId}`, { day });
+      setRoster(studentRows);
+      setSheet({ course: Number(courseId), day });
+      setChanges({});
+    } catch (error) { setError(apiErrorMessage(error)); }
+    finally { setBusy(false); }
+  }
 
-      if (markedStudents.length === 0) {
-        toast.error("Mark at least one student attendance.");
-        return;
-      }
+  async function save() {
+    if (!sheet || !dirty) return;
+    setBusy(true);
+    setError("");
+    try {
+      const { saved } = await apiClient.put<{ saved: number }>("/attendance/batch", {
+        course_id: sheet.course, date: sheet.day,
+        records: Object.entries(changes).map(([student_id, status]) => ({ student_id: Number(student_id), status })),
+      });
+      setRoster((students) => students.map((student) => ({ ...student, status: changes[student.id] ?? student.status })));
+      setChanges({});
+      toast.success(`Saved attendance for ${saved} ${saved === 1 ? "student" : "students"}`);
+    } catch (error) { setError(apiErrorMessage(error)); }
+    finally { setBusy(false); }
+  }
 
-      await Promise.all(
-        markedStudents.map((student) =>
-          apiClient.post("/attendance/mark", {
-            student_id: Number(student.id),
-            course_id: Number(selectedCourse),
-            date,
-            status: attendance[student.id] ? "Present" : "Absent",
-          })
-        )
-      );
-      toast.success("Attendance saved to database.");
-      setAttendance({});
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Failed to save attendance");
-    } finally {
-      setIsSaving(false);
-    }
-  };
+  return <>
+    <PageHeader title="Class attendance" description="Load the enrolled roster and record attendance for a course and date." />
+    {error && <p role="alert" className="mb-4 rounded-lg bg-destructive/10 px-4 py-3 text-sm text-destructive">{error}</p>}
+    <form className="mb-5 flex flex-wrap items-end gap-4 rounded-xl border bg-card p-5" onSubmit={load}>
+      <div className="min-w-56 flex-1 space-y-2">
+        <Label htmlFor="course">Course</Label>
+        <select className="h-9 w-full rounded-md border bg-background px-3 text-sm" id="course" value={courseId} onChange={(event) => setCourseId(event.target.value)} required disabled={busy || !!dirty}>
+          <option value="">Choose a course</option>{courses.map((course) => <option key={course.id} value={course.id}>{course.course_code} · {course.name}</option>)}
+        </select>
+      </div>
+      <div className="space-y-2"><Label htmlFor="day">Date</Label><Input id="day" type="date" value={day} onChange={(event) => setDay(event.target.value)} required disabled={busy || !!dirty} /></div>
+      <Button type="submit" disabled={busy || !!dirty}>Load roster</Button>
+    </form>
 
-  const presentCount = Object.values(attendance).filter(Boolean).length;
-  const totalCount = filteredStudents.length;
-  const attendancePercentage = totalCount > 0 ? Math.round((presentCount / totalCount) * 100) : 0;
-
-  const getAttendanceBadge = (percentage: number) => {
-    if (percentage >= 90) return <Badge className="bg-chart-3/10 text-chart-3 border-0">{percentage}%</Badge>;
-    if (percentage >= 75) return <Badge className="bg-chart-4/10 text-chart-4 border-0">{percentage}%</Badge>;
-    return <Badge className="bg-destructive/10 text-destructive border-0">{percentage}%</Badge>;
-  };
-
-  return (
-    <div className="space-y-6">
-      <PageHeader
-        title="Mark Attendance"
-        description="Record daily attendance for your classes"
-      />
-
-      {/* Class Selection */}
-      <Card>
-        <CardHeader className="pb-4">
-          <CardTitle className="flex items-center gap-2 text-base">
-            <Calendar className="h-5 w-5 text-primary" />
-            Select Class Details
-          </CardTitle>
-          <CardDescription>Choose the subject and date to mark attendance</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <div className="space-y-2">
-              <Label>Subject</Label>
-              <Select value={selectedCourse} onValueChange={setSelectedCourse}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Select course" />
-                </SelectTrigger>
-                <SelectContent>
-                  {courses.map((course) => (
-                    <SelectItem key={course.id} value={String(course.id)}>
-                      {course.name} {course.course_code ? `(${course.course_code})` : ""}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-2">
-              <Label>Date</Label>
-              <Input
-                type="date"
-                value={date}
-                onChange={(e) => setDate(e.target.value)}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label>Course</Label>
-              <Input
-                value={courses.find((c) => String(c.id) === selectedCourse)?.name || ""}
-                disabled
-                className="bg-muted"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label>Time Slot</Label>
-              <div className="flex h-9 items-center gap-2 rounded-md border bg-muted px-3 text-sm text-muted-foreground">
-                <Clock className="h-4 w-4" />
-                9:00 AM - 10:00 AM
-              </div>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-
-      {selectedCourse && !isLoading && (
-        <>
-          {/* Stats */}
-          <div className="grid gap-4 sm:grid-cols-3">
-            <Card>
-              <CardContent className="flex items-center gap-4 p-4">
-                <div className="rounded-lg bg-primary/10 p-3">
-                  <Users className="h-5 w-5 text-primary" />
-                </div>
-                <div>
-                  <p className="text-2xl font-bold">{totalCount}</p>
-                  <p className="text-xs text-muted-foreground">Total Students</p>
-                </div>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardContent className="flex items-center gap-4 p-4">
-                <div className="rounded-lg bg-chart-3/10 p-3">
-                  <CheckCircle2 className="h-5 w-5 text-chart-3" />
-                </div>
-                <div>
-                  <p className="text-2xl font-bold">{presentCount}</p>
-                  <p className="text-xs text-muted-foreground">Present</p>
-                </div>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardContent className="flex items-center gap-4 p-4">
-                <div className="rounded-lg bg-destructive/10 p-3">
-                  <XCircle className="h-5 w-5 text-destructive" />
-                </div>
-                <div>
-                  <p className="text-2xl font-bold">{totalCount - presentCount}</p>
-                  <p className="text-xs text-muted-foreground">Absent</p>
-                </div>
-              </CardContent>
-            </Card>
-          </div>
-
-          {/* Student List */}
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between pb-4">
-              <div>
-                <CardTitle className="text-base">Student List</CardTitle>
-                <CardDescription>
-                  Mark attendance for each student
-                </CardDescription>
-              </div>
-              <div className="flex items-center gap-2">
-                <div className="relative">
-                  <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                  <Input
-                    placeholder="Search students..."
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    className="w-[200px] pl-9"
-                  />
-                </div>
-                <Button variant="outline" size="sm" onClick={() => handleMarkAll(true)}>
-                  <CheckCircle2 className="mr-1 h-3 w-3" />
-                  All Present
-                </Button>
-                <Button variant="outline" size="sm" onClick={() => handleMarkAll(false)}>
-                  <XCircle className="mr-1 h-3 w-3" />
-                  All Absent
-                </Button>
-                <Button variant="outline" size="sm" onClick={() => setAttendance({})}>
-                  <RotateCcw className="mr-1 h-3 w-3" />
-                  Reset
-                </Button>
-              </div>
-            </CardHeader>
-            <CardContent>
-              <div className="rounded-lg border">
-                <table className="w-full">
-                  <thead>
-                    <tr className="border-b bg-muted/50">
-                      <th className="p-3 text-left text-xs font-medium uppercase tracking-wider text-muted-foreground">Student</th>
-                      <th className="p-3 text-left text-xs font-medium uppercase tracking-wider text-muted-foreground">Roll No</th>
-                      <th className="p-3 text-center text-xs font-medium uppercase tracking-wider text-muted-foreground">Overall %</th>
-                      <th className="p-3 text-center text-xs font-medium uppercase tracking-wider text-muted-foreground">Status</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y">
-                    {filteredStudents.map((student) => (
-                      <tr key={student.id} className="group hover:bg-muted/50 transition-colors">
-                        <td className="p-3">
-                          <div className="flex items-center gap-3">
-                            <Avatar className="h-9 w-9">
-                              <AvatarFallback className="bg-primary/10 text-primary text-xs">
-                                {student.name.split(' ').map(n => n[0]).join('')}
-                              </AvatarFallback>
-                            </Avatar>
-                            <div>
-                              <p className="font-medium text-sm">{student.name}</p>
-                              <p className="text-xs text-muted-foreground">{student.email}</p>
-                            </div>
-                          </div>
-                        </td>
-                        <td className="p-3">
-                          <code className="rounded bg-muted px-1.5 py-0.5 text-xs font-mono">
-                            {student.rollNumber}
-                          </code>
-                        </td>
-                        <td className="p-3 text-center">
-                          {getAttendanceBadge(student.overallAttendance)}
-                        </td>
-                        <td className="p-3">
-                          <div className="flex justify-center">
-                            <div className="flex items-center rounded-lg border p-1">
-                              <button
-                                onClick={() => handleAttendanceChange(student.id, true)}
-                                className={`flex items-center gap-1 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
-                                  attendance[student.id] === true
-                                    ? "bg-chart-3 text-white"
-                                    : "text-muted-foreground hover:bg-muted"
-                                }`}
-                              >
-                                <CheckCircle2 className="h-3 w-3" />
-                                Present
-                              </button>
-                              <button
-                                onClick={() => handleAttendanceChange(student.id, false)}
-                                className={`flex items-center gap-1 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
-                                  attendance[student.id] === false
-                                    ? "bg-destructive text-white"
-                                    : "text-muted-foreground hover:bg-muted"
-                                }`}
-                              >
-                                <XCircle className="h-3 w-3" />
-                                Absent
-                              </button>
-                            </div>
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-
-              {/* Footer */}
-              <div className="mt-4 flex items-center justify-between rounded-lg bg-muted/50 p-4">
-                <div className="flex items-center gap-6">
-                  <div className="text-sm">
-                    <span className="text-muted-foreground">Attendance Rate: </span>
-                    <span className={`font-semibold ${
-                      attendancePercentage >= 75 ? "text-chart-3" : "text-destructive"
-                    }`}>
-                      {attendancePercentage}%
-                    </span>
-                  </div>
-                  <div className="text-sm">
-                    <span className="text-muted-foreground">Present: </span>
-                    <span className="font-semibold text-chart-3">{presentCount}</span>
-                    <span className="text-muted-foreground"> / {totalCount}</span>
-                  </div>
-                </div>
-                <Button onClick={handleSubmit} disabled={isSaving}>
-                  {isSaving ? (
-                    <>Saving...</>
-                  ) : (
-                    <>
-                      <Save className="mr-2 h-4 w-4" />
-                      Save Attendance
-                    </>
-                  )}
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
-        </>
-      )}
-    </div>
-  );
+    {sheet && <section className="overflow-hidden rounded-xl border bg-card shadow-xs">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b p-4">
+        <div className="relative w-full max-w-xs"><Search className="pointer-events-none absolute top-2.5 left-3 size-4 text-muted-foreground" /><Input type="search" className="pl-9" aria-label="Search roster" placeholder="Search roster" value={search} onChange={(event) => setSearch(event.target.value)} /></div>
+        <div className="flex flex-wrap gap-2"><Button variant="outline" onClick={() => setChanges((values) => ({ ...values, ...Object.fromEntries(visible.map((student) => [student.id, "Present"])) }))} disabled={busy || !visible.length}>Mark visible present</Button>
+          <Button variant="ghost" onClick={() => setChanges({})} disabled={busy || !dirty}>Discard edits</Button>
+          <Button onClick={() => void save()} disabled={busy || !dirty}><CalendarCheck /> {busy ? "Saving…" : dirty ? `Save ${dirty} changes` : "Save attendance"}</Button></div>
+      </div>
+      <Table>
+        <TableHeader><TableRow className="bg-muted/50"><TableHead className="px-4">Student</TableHead><TableHead>Roll number</TableHead><TableHead>Attendance status</TableHead></TableRow></TableHeader>
+        <TableBody>{visible.map((student) => <TableRow key={student.id}>
+          <TableCell className="px-4 py-3 font-medium">{student.name}</TableCell><TableCell>{student.roll_number}</TableCell>
+          <TableCell><select className="h-9 min-w-32 rounded-md border bg-background px-2 text-sm" disabled={busy} aria-label={`Attendance for ${student.name}`} value={changes[student.id] ?? student.status ?? ""} onChange={(event) => setChanges((values) => ({ ...values, [student.id]: event.target.value as Status }))}>
+            <option value="" disabled>Unmarked</option>{statuses.map((status) => <option key={status} value={status}>{status}</option>)}
+          </select></TableCell>
+        </TableRow>)}</TableBody>
+      </Table>
+      {!visible.length && <p className="p-6 text-sm text-muted-foreground">{roster.length ? "No matching students." : "No students are enrolled in this course."}</p>}
+    </section>}
+  </>;
 }

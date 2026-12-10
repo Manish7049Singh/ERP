@@ -12,3 +12,6 @@ from app.models.department import Department
 from app.models.subject import Subject
 from app.models.timetable import Timetable
 from app.models.fees import Fee
+
+from app.models.notification import Notification, NotificationRead
+from app.models.fee_payment import FeePayment

@@ -1,23 +1,9 @@
 "use client";
 
-import { ApiListPage } from "@/components/shared";
-import { getCurrentStudentRecord } from "@/lib/api/current-student";
-import { attendanceService } from "@/services";
+import { ApiListPage } from "@/components/shared/api-list-page";
+import { apiClient } from "@/lib/api";
 
-export default function StudentAttendancePage() {
-  return (
-    <ApiListPage
-      title="My Attendance"
-      description="View your attendance records"
-      fetchData={async () => {
-        const student = await getCurrentStudentRecord();
-        if (!student) return [];
-        return attendanceService.list({
-          skip: 0,
-          limit: 50,
-          student_id: student.id,
-        });
-      }}
-    />
-  );
+export default function AttendancePage() {
+  return <ApiListPage title="My attendance" description="Review attendance recorded for your courses."
+    columns={["date", "course_name", "status"]} fetchData={(query) => apiClient.get("/attendance/", query)} />;
 }

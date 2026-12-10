@@ -54,7 +54,7 @@ export const facultyApi = {
         designation?: string;
       }>(response)
       ? response.data
-      : response;
+      : Array.isArray(response) ? response : [];
 
     const normalized: Faculty[] = rows.map((item) => ({
       id: item.faculty_id || String(item.id),

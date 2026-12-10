@@ -1,23 +1,8 @@
 "use client";
 
-import { ApiListPage } from "@/components/shared";
+import { ApiListPage } from "@/components/shared/api-list-page";
 import { apiClient } from "@/lib/api";
-import { getCurrentStudentRecord } from "@/lib/api/current-student";
 
 export default function StudentCoursesPage() {
-  return (
-    <ApiListPage
-      title="My Courses"
-      description="View your enrolled courses"
-      fetchData={async () => {
-        const student = await getCurrentStudentRecord();
-        if (!student) return [];
-        return apiClient.get("/courses", {
-          skip: 0,
-          limit: 100,
-          department: student.department,
-        });
-      }}
-    />
-  );
+  return <ApiListPage title="My courses" description="Courses you are enrolled in." columns={["course_name", "course_id"]} fetchData={(query) => apiClient.get("/enrollments/", query)} />;
 }

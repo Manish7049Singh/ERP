@@ -1,4 +1,5 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status, Query
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
 
@@ -7,7 +8,6 @@ from app.db.session import get_db
 from app.models.course import Course
 from app.schemas.common import paginated_response
 from app.schemas.course import CourseCreate
-from fastapi import Query
 
 router = APIRouter()
 
@@ -57,8 +57,8 @@ def create_course_rest(
 # GET ALL COURSES
 @router.get("/")
 def get_courses(
-    skip: int = 0,
-    limit: int = 10,
+    skip: int = Query(0, ge=0),
+    limit: int = Query(10, ge=1, le=500),
     search: str = Query(default=None),
     department: str = Query(default=None),
     db: Session = Depends(get_db),
@@ -71,13 +71,13 @@ def get_courses(
     if search:
 
         query = query.filter(
-            Course.name.ilike(f"%{search}%")
+            or_(Course.name.ilike(f"%{search}%"), Course.course_code.ilike(f"%{search}%"))
         )
     if department:
         query = query.filter(Course.department == department)
 
     total = query.count()
-    courses = query.offset(skip).limit(limit).all()
+    courses = query.order_by(Course.id).offset(skip).limit(limit).all()
     return paginated_response(courses, total, skip, limit)
 
 
@@ -109,6 +109,7 @@ def update_course(
     if not db_course:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Course not found")
 
+    db_course.course_code = course.course_code
     db_course.name = course.name
     db_course.department = course.department
     db_course.semester = course.semester
@@ -145,6 +146,11 @@ def delete_course(
     if not db_course:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Course not found")
 
+    linked = db.query(Course.id).filter(Course.id == db_course.id, or_(
+        Course.enrollments.any(), Course.attendance_records.any(), Course.marks.any(),
+    )).first()
+    if linked:
+        raise HTTPException(status_code=409, detail="This course has linked enrollments, attendance, or marks")
     db.delete(db_course)
     db.commit()
 

@@ -1,41 +1,24 @@
 "use client";
 
-import { ApiListPage } from "@/components/shared";
-import { facultyService } from "@/services";
+import { ApiListPage, type RecordField } from "@/components/shared/api-list-page";
+import { apiClient } from "@/lib/api";
 
-export default function AdminFacultyPage() {
+const fields: RecordField[] = [
+  { key: "faculty_id", label: "Employee ID" },
+  { key: "name", label: "Full name" },
+  { key: "email", label: "Email", type: "email" },
+  { key: "phone", label: "Phone" },
+  { key: "department", label: "Department", type: "text", lookup: { url: "/departments/", value: "name" } },
+  { key: "designation", label: "Designation" },
+];
+
+export default function RecordsPage() {
   return (
-    <ApiListPage
-      title="Faculty"
-      description="Manage faculty records with full CRUD operations"
-      fetchData={() => facultyService.list({ skip: 0, limit: 100 })}
-      createConfig={{
-        fields: [
-          { key: "faculty_id", label: "Faculty ID" },
-          { key: "name", label: "Name" },
-          { key: "email", label: "Email" },
-          { key: "phone", label: "Phone" },
-          { key: "department", label: "Department" },
-          { key: "designation", label: "Designation" },
-        ],
-        onCreate: (payload) => facultyService.create(payload),
-      }}
-      updateConfig={{
-        idKey: "faculty_id",
-        fields: [
-          { key: "faculty_id", label: "Faculty ID" },
-          { key: "name", label: "Name" },
-          { key: "email", label: "Email" },
-          { key: "phone", label: "Phone" },
-          { key: "department", label: "Department" },
-          { key: "designation", label: "Designation" },
-        ],
-        onUpdate: (id, payload) => facultyService.update(id, payload),
-      }}
-      deleteConfig={{
-        idKey: "faculty_id",
-        onDelete: (id) => facultyService.remove(id),
-      }}
+    <ApiListPage title="Faculty" description="Manage staff profiles and department assignments." serverSearch
+      columns={["name","faculty_id","department","designation","email","phone","id"]} fetchData={(query) => apiClient.get("/faculty/", query)}
+      createConfig={{ label: "Add faculty member", fields, onCreate: (payload) => apiClient.post("/faculty/", payload) }}
+      updateConfig={{ idKey: "faculty_id", fields, onUpdate: (id, payload) => apiClient.put(`/faculty/${encodeURIComponent(String(id))}`, payload) }}
+      deleteConfig={{ idKey: "faculty_id", onDelete: (id) => apiClient.delete(`/faculty/${encodeURIComponent(String(id))}`) }}
     />
   );
 }

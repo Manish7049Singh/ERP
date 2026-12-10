@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
+from app.core.permissions import require_role
 from app.db.session import get_db
 from app.models.attendance import Attendance
 from app.models.result import Result
@@ -8,7 +9,7 @@ from app.models.student import Student
 from app.models.faculty import Faculty
 from app.models.course import Course
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(require_role("admin"))])
 
 
 # ==============================
@@ -34,7 +35,7 @@ def attendance_report(
 
     present_classes = len([
         r for r in records
-        if r.status == "Present"
+        if r.status and r.status.lower() == "present"
     ])
 
     percentage = (

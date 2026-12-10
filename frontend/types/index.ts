@@ -10,8 +10,8 @@ export interface User {
   role: UserRole;
   avatar?: string;
   isActive: boolean;
-  createdAt: string;
-  updatedAt: string;
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 export interface AuthState {

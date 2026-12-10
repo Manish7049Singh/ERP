@@ -1,4 +1,7 @@
 backend/
+devops/
+docs/
+legacy/
 *.md
 !README.md
 .git/
@@ -12,8 +15,7 @@ __pycache__/
 *.pyc
 .pytest_cache/
 .sonarqube-env
-sonar-project.properties
 docker-compose*.yml
 Dockerfile
-deploy.sh
-start.sh
+deploy.sh.disabled
+create_full_structure.py

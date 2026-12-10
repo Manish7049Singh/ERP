@@ -1,22 +1,27 @@
+import os
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
+# The application initializes its schema on import, including during test collection.
+TEST_DATABASE_URL = "sqlite+pysqlite:///:memory:"
+os.environ["DATABASE_URL"] = TEST_DATABASE_URL
+
 from app.core.security import create_access_token, hash_password
-from app.db.session import Base, get_db
+from app.db.session import Base, enforce_sqlite_foreign_keys, get_db
 from app.main import app
 from app.models.user import User
 
-
-TEST_DATABASE_URL = "sqlite+pysqlite:///:memory:"
 
 engine = create_engine(
     TEST_DATABASE_URL,
     connect_args={"check_same_thread": False},
     poolclass=StaticPool,
 )
+enforce_sqlite_foreign_keys(engine)
 TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
 

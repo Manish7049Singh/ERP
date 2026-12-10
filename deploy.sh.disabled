@@ -57,7 +57,7 @@ print('✓ Database tables created')
 "
 
 echo -e "${YELLOW}Step 7: Creating default admin user...${NC}"
-docker-compose exec -T backend python scripts/create_test_users.py || echo "Users may already exist"
+docker-compose exec -T backend python -m scripts.database.create_test_users || echo "Users may already exist"
 
 echo ""
 echo -e "${GREEN}=========================================${NC}"

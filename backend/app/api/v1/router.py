@@ -13,7 +13,7 @@ from app.api.v1.endpoints import dashboard
 from app.api.v1.endpoints import departments
 from app.api.v1.endpoints import subjects
 from app.api.v1.endpoints import timetable
-from app.api.v1.endpoints import fees
+from app.api.v1.endpoints import fees, notifications, users
 
 
 
@@ -108,3 +108,5 @@ api_router.include_router(
     prefix="/fees",
     tags=["Fees"]
 )
+api_router.include_router(notifications.router, prefix="/notifications", tags=["Notifications"])
+api_router.include_router(users.router, prefix="/users", tags=["Users"])

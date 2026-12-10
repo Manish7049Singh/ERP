@@ -1,321 +1,102 @@
-# 🎓 College ERP System
+# College ERP
 
-A modern, full-stack Enterprise Resource Planning system for educational institutions, built with FastAPI and Next.js.
+College ERP is a FastAPI and Next.js application for administrators, faculty, students, and accountants. It covers academic records, enrollment, timetables, attendance, marks, results, and fees.
 
-## ✨ Features
+## Repository layout
 
-### 👥 User Management
-- Multi-role authentication (Admin, Faculty, Student, Accountant)
-- Secure JWT-based authentication with refresh tokens
-- Role-based access control
-- **User Registration** ✅ Fully Working
-- **User Login** ✅ Fully Working
+| Path | Contents |
+| --- | --- |
+| `backend/app/` | FastAPI routes, SQLAlchemy models, database sessions, and request schemas |
+| `backend/scripts/database/` | Local database setup, demo user creation, and database inspection |
+| `backend/scripts/smoke/` | Manual login, authentication, and registration checks |
+| `backend/tests/` | Automated API tests |
+| `frontend/app/` | Next.js routes and role-specific dashboards |
+| `frontend/components/` | Shared UI and layouts |
+| `frontend/lib/api/` | API clients and module-specific services |
+| `devops/` | Local startup helper and SonarQube tooling |
+| `docs/` | AWS deployment and SonarQube guides |
+| `legacy/frontend-vite/` | Archived Vite frontend |
+| `docker-compose.yml` | PostgreSQL, FastAPI, and Next.js services |
 
-### 📚 Academic Management
-- **Departments** - Manage academic departments
-- **Courses** - Course creation and management
-- **Subjects** - Subject allocation and tracking
-- **Enrollments** - Student course enrollment system
-- **Timetable** - Class scheduling and management
+## Run with Docker
 
-### 📊 Student Services
-- **Attendance** - Track and manage student attendance
-- **Marks** - Grade entry and management
-- **Results** - Automated result generation
-- **Fees** - Fee management and payment tracking
-- **Notifications** - Real-time notifications system
+From the repository root, start the services with Docker Compose.
 
-### 👨‍🏫 Faculty Management
-- Faculty profiles and assignments
-- Subject allocation
-- Attendance marking interface
-
-### 📈 Reports & Analytics
-- Dashboard with key metrics
-- Comprehensive reporting system
-- Performance analytics
-
-## 🛠️ Tech Stack
-
-### Backend
-- **FastAPI** - Modern Python web framework
-- **SQLAlchemy** - SQL toolkit and ORM
-- **PostgreSQL** - Primary database
-- **Pydantic** - Data validation
-- **JWT** - Authentication
-- **Alembic** - Database migrations
-
-### Frontend
-- **Next.js 16** - React framework
-- **TypeScript** - Type safety
-- **Tailwind CSS** - Styling
-- **Radix UI** - Component library
-- **React Hook Form** - Form management
-- **Zod** - Schema validation
-- **Axios** - HTTP client
-- **Recharts** - Data visualization
-
-## 🚀 Quick Start
-
-### Prerequisites
-- Docker & Docker Compose
-- Python 3.11+ (for local development)
-- Node.js 18+ (for local development)
-
-### Using Docker (Recommended)
-
-1. Clone the repository
-```bash
-git clone <repository-url>
-cd college-erp
+```sh
+docker compose up --build -d
+docker compose ps
 ```
 
-2. Start all services
-```bash
-docker-compose up -d
+Open the frontend at <http://localhost:3000> or FastAPI's interactive docs at <http://localhost:8000/docs>. The API health endpoint is <http://localhost:8000/health>.
+
+To add demo accounts to your local Docker database, run:
+
+```sh
+docker compose exec backend python -m scripts.database.create_test_users
 ```
 
-3. Access the application
-- Frontend: http://localhost:3000
-- Backend API: http://localhost:8000
-- API Documentation: http://localhost:8000/docs
+## Run locally on Windows
 
-### Local Development
+Use Python 3.11 and Node.js 20.19 or newer. From the repository root, start the backend in PowerShell.
 
-#### Backend Setup
-
-1. Navigate to backend directory
-```bash
-cd backend
-```
-
-2. Create virtual environment
-```bash
+```powershell
+Set-Location backend
 python -m venv venv
-source venv/bin/activate  # On Windows: venv\Scripts\activate
+.\venv\Scripts\python.exe -m pip install -r requirements.txt
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+.\venv\Scripts\python.exe -m uvicorn app.main:app --reload
 ```
 
-3. Install dependencies
-```bash
-pip install -r requirements.txt
-```
+In another terminal, start the frontend from the repository root.
 
-4. Configure environment
-```bash
-cp .env.example .env
-# Edit .env with your settings
-```
-
-5. Run the server
-```bash
-uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
-```
-
-#### Frontend Setup
-
-1. Navigate to frontend directory
-```bash
-cd frontend
-```
-
-2. Install dependencies
-```bash
-npm install
-# or
-pnpm install
-```
-
-3. Configure environment
-```bash
-cp .env.example .env.local
-# Edit .env.local with your API URL
-```
-
-4. Run development server
-```bash
+```powershell
+Set-Location frontend
+if (-not (Test-Path .env.local)) { Copy-Item .env.example .env.local }
+npm ci
 npm run dev
 ```
 
-## 📁 Project Structure
+The frontend uses `NEXT_PUBLIC_API_URL` and calls endpoints under `/api/v1`. To use a different frontend origin, update `BACKEND_CORS_ORIGINS` in `backend/.env`.
 
-```
-college-erp/
-├── backend/
-│   ├── app/
-│   │   ├── api/          # API endpoints
-│   │   ├── core/         # Core configurations
-│   │   ├── db/           # Database setup
-│   │   ├── models/       # SQLAlchemy models
-│   │   ├── schemas/      # Pydantic schemas
-│   │   ├── services/     # Business logic
-│   │   ├── repositories/ # Data access layer
-│   │   ├── middleware/   # Custom middleware
-│   │   └── utils/        # Utility functions
-│   ├── alembic/          # Database migrations
-│   ├── scripts/          # Utility scripts
-│   └── tests/            # Test suite
-├── frontend/
-│   ├── app/              # Next.js app directory
-│   ├── components/       # React components
-│   ├── services/         # API services
-│   ├── contexts/         # React contexts
-│   ├── hooks/            # Custom hooks
-│   └── types/            # TypeScript types
-└── docker-compose.yml    # Docker orchestration
+## ERP workflows
+
+Use an administrator account to provision staff and student sign-ins in **User accounts**. Create the corresponding student or faculty profile with the same email. Then add departments, courses, and subjects, and enroll students in courses. Faculty can load the enrolled class roster to mark attendance or enter marks. Administrators can generate results and publish them to the student workspace.
+
+Create fee records before recording payments. The accountant workspace shows billed and outstanding amounts and can print receipts for payments recorded in the ERP. Administrators can publish announcements for specific roles or the whole campus.
+
+For a fresh installation, create the initial administrator from the backend directory. The command prompts for a password.
+
+```sh
+python -m scripts.database.create_admin --name "Campus Administrator" --email admin@your-college.edu
 ```
 
-## 🔧 Configuration
+## Database and tests
 
-### Backend Environment Variables
-```env
-DATABASE_URL=postgresql+psycopg2://user:password@localhost:5432/college_erp
-SECRET_KEY=your-secret-key
-ALGORITHM=HS256
-ACCESS_TOKEN_EXPIRE_MINUTES=60
-REFRESH_TOKEN_EXPIRE_MINUTES=10080
-BACKEND_CORS_ORIGINS=http://localhost:3000
+The local backend example uses SQLite at `backend/college_erp.db`. Docker Compose uses PostgreSQL and stores its data in the `postgres_data` volume. On startup the backend creates missing tables and upgrades older results tables with the publication fields. Existing results without a publication flag remain drafts until an administrator publishes them.
+
+Run these commands from `backend/` using its virtual environment and a local development database.
+
+```sh
+python -m scripts.database.setup_dev
+python -m scripts.database.check_db
 ```
 
-### Frontend Environment Variables
-```env
-NEXT_PUBLIC_API_URL=http://localhost:8000
+`setup_dev` creates missing tables and seeds demo accounts for local testing. It prints the demo logins after setup. The manual smoke scripts run against the local backend on port 8000.
+
+Run the backend tests with an in-memory SQLite database in PowerShell.
+
+```powershell
+$env:DATABASE_URL = 'sqlite+pysqlite:///:memory:'
+.\venv\Scripts\python.exe -m pytest
+Remove-Item Env:DATABASE_URL
 ```
 
-## 🗄️ Database
+## Deployment and code quality
 
-The system uses PostgreSQL as the primary database. Tables are automatically created on startup.
+- [AWS EC2 deployment](docs/AWS_DEPLOYMENT_GUIDE.md)
+- [SonarQube](docs/SONARQUBE_GUIDE.md)
+- For a Vercel frontend deployment, set the project's root to `frontend/` and set `NEXT_PUBLIC_API_URL` to your deployed backend URL at build time. Add the deployed frontend origin to the backend's `BACKEND_CORS_ORIGINS`.
 
-### Initial Setup
+## License
 
-Create an admin user:
-```bash
-cd backend
-python scripts/create_admin.py
-```
-
-Seed sample data (optional):
-```bash
-python scripts/seed_db.py
-```
-
-## 📡 API Documentation
-
-Interactive API documentation is available at:
-- Swagger UI: http://localhost:8000/docs
-- ReDoc: http://localhost:8000/redoc
-
-## 🧪 Testing
-
-Run backend tests:
-```bash
-cd backend
-pytest
-```
-
-## 🐳 Docker Deployment
-
-The application is containerized and ready for deployment:
-
-```bash
-# Build and start
-docker-compose up -d
-
-# View logs
-docker-compose logs -f
-
-# Stop services
-docker-compose down
-
-# Stop and remove volumes
-docker-compose down -v
-```
-
-## ☁️ AWS Deployment (t3.micro)
-
-**Can this run on AWS t3.micro?**
-
-Yes, but with considerations:
-
-### t3.micro Specifications
-- 2 vCPUs
-- 1 GB RAM
-- Burstable performance
-
-### Recommendations
-
-✅ **Suitable for:**
-- Development/testing environments
-- Small institutions (< 100 concurrent users)
-- Proof of concept deployments
-
-⚠️ **Limitations:**
-- Limited RAM may cause issues with PostgreSQL + Backend + Frontend
-- Performance degradation under load
-- Database queries may be slow with large datasets
-
-### Optimization Tips for t3.micro
-
-1. **Use external database**
-   - AWS RDS (db.t3.micro or db.t4g.micro)
-   - Reduces memory pressure on main instance
-
-2. **Deploy only backend on EC2**
-   - Host frontend on Vercel/Netlify (free tier)
-   - Significantly reduces resource usage
-
-3. **Add swap space**
-```bash
-sudo fallocate -l 2G /swapfile
-sudo chmod 600 /swapfile
-sudo mkswap /swapfile
-sudo swapon /swapfile
-```
-
-4. **Optimize Docker**
-   - Use production builds
-   - Limit container memory
-   - Enable Docker BuildKit
-
-5. **Consider upgrading to t3.small**
-   - 2 GB RAM provides better stability
-   - Better suited for production use
-
-### Recommended AWS Architecture
-
-**Budget Option:**
-- EC2 t3.micro (Backend only)
-- RDS db.t3.micro (PostgreSQL)
-- Vercel/Netlify (Frontend)
-- CloudFront (CDN)
-
-**Production Option:**
-- EC2 t3.small or t3.medium
-- RDS db.t3.small with Multi-AZ
-- S3 + CloudFront for static assets
-- Application Load Balancer
-- Auto Scaling Group
-
-## 🔒 Security
-
-- JWT-based authentication
-- Password hashing with bcrypt
-- CORS configuration
-- Input validation with Pydantic
-- SQL injection protection via SQLAlchemy ORM
-- Rate limiting middleware
-
-## 📝 License
-
-This project is licensed under the MIT License.
-
-## 🤝 Contributing
-
-Contributions are welcome! Please feel free to submit a Pull Request.
-
-## 📧 Support
-
-For issues and questions, please open an issue in the repository.
-
----
-
-Built with ❤️ for educational institutions
+MIT

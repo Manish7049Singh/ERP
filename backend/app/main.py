@@ -1,25 +1,24 @@
 import os
-from fastapi import FastAPI
-from sqlalchemy import text
+import time
 
-from app.db.session import engine, Base
-from app.db import base
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from sqlalchemy import text
+from sqlalchemy.exc import IntegrityError
 
 from app.api.v1.router import api_router
-from fastapi import Request
-import time
 from app.core.logger import logger
-from fastapi.responses import JSONResponse
-from fastapi.middleware.cors import CORSMiddleware
-from fastapi.exceptions import RequestValidationError
+from app.db.schema import initialize_database
+from app.db.session import engine
 
 
 app = FastAPI(
     title="College ERP API"
 )
 
-# Create tables
-Base.metadata.create_all(bind=engine)
+initialize_database()
 
 # Register versioned API routers
 app.include_router(api_router, prefix="/api/v1")
@@ -56,12 +55,18 @@ def db_test():
     return {
         "database": "connected successfully"
     }
+
+
 @app.middleware("http")
 async def log_requests(request: Request, call_next):
 
     start_time = time.time()
 
-    response = await call_next(request)
+    try:
+        response = await call_next(request)
+    except Exception:
+        logger.exception("Unhandled error on %s %s", request.method, request.url.path)
+        response = JSONResponse(status_code=500, content={"detail": "Internal server error"})
 
     duration = round(time.time() - start_time, 3)
 
@@ -72,27 +77,22 @@ async def log_requests(request: Request, call_next):
     )
 
     return response
-@app.exception_handler(Exception)
-async def global_exception_handler(request, exc):
 
-    logger.error(f"Unhandled error: {str(exc)}")
 
-    return JSONResponse(
-        status_code=500,
-        content={
-            "error": "Internal server error"
-        }
-    )
+@app.exception_handler(IntegrityError)
+async def integrity_exception_handler(request: Request, exc: IntegrityError):
+    logger.warning("Database constraint conflict on %s %s", request.method, request.url.path)
+    return JSONResponse(status_code=409, content={"detail": "This change conflicts with an existing or linked record"})
 
 
 @app.exception_handler(RequestValidationError)
 async def validation_exception_handler(request: Request, exc: RequestValidationError):
-    logger.warning(f"Validation error on {request.url.path}: {exc.errors()}")
+    logger.warning(f"Validation error on {request.url.path}")
     return JSONResponse(
         status_code=422,
         content={
             "message": "Validation failed",
-            "details": exc.errors(),
+            "details": [{"loc": error["loc"], "msg": error["msg"]} for error in exc.errors()],
         },
     )
 

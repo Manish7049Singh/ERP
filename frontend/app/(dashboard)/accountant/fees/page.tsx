@@ -1,14 +1,5 @@
-"use client";
+import { FeeRecords } from "@/components/dashboard/fee-records";
 
-import { ApiListPage } from "@/components/shared";
-import { apiClient } from "@/lib/api";
-
-export default function AccountantFeesPage() {
-  return (
-    <ApiListPage
-      title="Fee Collection"
-      description="Collect and manage student fees"
-      fetchData={() => apiClient.get("/fees", { skip: 0, limit: 50 })}
-    />
-  );
+export default function FeesPage() {
+  return <FeeRecords />;
 }

@@ -1,13 +1,14 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status, Query
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
 
+from app.api.deps import faculty_profile
 from app.core.permissions import require_roles
 from app.db.session import get_db
 from app.models.faculty import Faculty
 from app.schemas.common import paginated_response
 from app.schemas.faculty import FacultyCreate
-from fastapi import Query
 
 
 router = APIRouter()
@@ -50,8 +51,8 @@ def create_faculty(
 # GET ALL FACULTY
 @router.get("/")
 def get_faculty(
-    skip: int = 0,
-    limit: int = 10,
+    skip: int = Query(0, ge=0),
+    limit: int = Query(10, ge=1, le=500),
     search: str = Query(default=None),
     email: str = Query(default=None),
     department: str = Query(default=None),
@@ -65,7 +66,7 @@ def get_faculty(
     if search:
 
         query = query.filter(
-            Faculty.name.ilike(f"%{search}%")
+            or_(Faculty.name.ilike(f"%{search}%"), Faculty.faculty_id.ilike(f"%{search}%"), Faculty.email.ilike(f"%{search}%"))
         )
     if email:
         query = query.filter(Faculty.email == email)
@@ -73,8 +74,15 @@ def get_faculty(
         query = query.filter(Faculty.department == department)
 
     total = query.count()
-    faculty = query.offset(skip).limit(limit).all()
+    faculty = query.order_by(Faculty.id).offset(skip).limit(limit).all()
     return paginated_response(faculty, total, skip, limit)
+
+
+@router.get("/me")
+def get_own_faculty_profile(
+    db: Session = Depends(get_db), user=Depends(require_roles(["faculty"])),
+):
+    return faculty_profile(db, user)
 
 
 @router.get("/{faculty_id}")
@@ -105,6 +113,7 @@ def update_faculty(
     if not db_faculty:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Faculty not found")
 
+    db_faculty.faculty_id = faculty.faculty_id
     db_faculty.name = faculty.name
     db_faculty.email = faculty.email
     db_faculty.phone = faculty.phone
@@ -151,6 +160,8 @@ def delete_faculty(
     if not db_faculty:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Faculty not found")
 
+    if db.query(Faculty.id).filter(Faculty.id == db_faculty.id, Faculty.timetable_entries.any()).first():
+        raise HTTPException(status_code=409, detail="This faculty member still has timetable entries")
     db.delete(db_faculty)
     db.commit()
 

@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, Float, String, Boolean, DateTime, ForeignKey
+from sqlalchemy import Column, Integer, Float, String, Boolean, DateTime, ForeignKey, false
 from sqlalchemy.orm import relationship
 from app.db.session import Base
 
@@ -21,11 +21,11 @@ class Result(Base):
 
     grade = Column(String)
 
-    # NEW FIELDS
 
     is_published = Column(
         Boolean,
-        default=False
+        nullable=False,
+        server_default=false(),
     )
 
     published_at = Column(

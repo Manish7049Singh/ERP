@@ -1,23 +1,13 @@
 "use client";
 
-import { ApiListPage } from "@/components/shared";
+import { ApiListPage } from "@/components/shared/api-list-page";
+import { apiClient } from "@/lib/api";
 import { getCurrentFacultyRecord } from "@/lib/api/current-faculty";
-import { coursesService } from "@/services";
 
-export default function FacultyCoursesPage() {
-  return (
-    <ApiListPage
-      title="My Courses"
-      description="Courses from your department"
-      fetchData={async () => {
-        const faculty = await getCurrentFacultyRecord();
-        if (!faculty) return [];
-        return coursesService.list({
-          skip: 0,
-          limit: 200,
-          department: faculty.department,
-        });
-      }}
-    />
-  );
+export default function DepartmentDirectoryPage() {
+  return <ApiListPage title="Department courses" description="Records associated with your faculty department." serverSearch
+    columns={["name","course_code","semester","credits"]} fetchData={async (query) => {
+      const faculty = await getCurrentFacultyRecord();
+      return apiClient.get("/courses/", { ...query, department: faculty.department });
+    }} />;
 }

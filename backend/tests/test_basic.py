@@ -1,3 +1,4 @@
+from app.api.v1.endpoints import dashboard
 from tests.fixtures.data import ADMIN_USER_PAYLOAD, payload
 
 
@@ -20,3 +21,16 @@ def test_payload_copy():
 
     assert ADMIN_USER_PAYLOAD["name"] == "Admin Tester"
     assert data["name"] == "Changed Name"
+
+
+def test_dashboard_error_reaches_frontend(client, auth_headers, monkeypatch):
+    def failing_metric(query):
+        raise RuntimeError("Simulated dashboard query failure")
+
+    monkeypatch.setattr(dashboard, "attendance_rate", failing_metric)
+    origin = "http://localhost:3000"
+    response = client.get("/api/v1/dashboard/admin", headers={**auth_headers, "Origin": origin})
+
+    assert response.status_code == 500
+    assert response.headers["Access-Control-Allow-Origin"] == origin
+    assert response.json() == {"detail": "Internal server error"}

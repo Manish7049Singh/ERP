@@ -49,14 +49,14 @@ def create_subject_rest(
 
 @router.get("/")
 def get_subjects(
-    skip: int = 0,
-    limit: int = 10,
+    skip: int = Query(0, ge=0),
+    limit: int = Query(10, ge=1, le=500),
     db: Session = Depends(get_db),
     _user=Depends(require_roles(["admin", "faculty", "student"]))
 ):
     query = db.query(Subject)
     total = query.count()
-    subjects = query.offset(skip).limit(limit).all()
+    subjects = query.order_by(Subject.id).offset(skip).limit(limit).all()
     return paginated_response(subjects, total, skip, limit)
 
 
@@ -109,6 +109,8 @@ def delete_subject(
     if not db_subject:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Subject not found")
 
+    if db.query(Subject.id).filter(Subject.id == db_subject.id, Subject.timetable_entries.any()).first():
+        raise HTTPException(status_code=409, detail="This subject still has timetable entries")
     db.delete(db_subject)
     db.commit()
     return {"success": True}
